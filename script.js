@@ -2,7 +2,7 @@ const $=s=>document.querySelector(s),rp=n=>"Rp"+Math.round(n).toLocaleString("id
 
 /* ===== Data menu & peran ===== */
 const M={
- beranda:["Beranda","Ringkasan ekosistem MITRANAK","Closed-loop lengkap"],
+ beranda:["Beranda","Ringkasan ekosistem MITRANAK","Closed-loop MITRANAK"],
  produksi:["Dashboard Produksi","Agregasi Pasokan & Animal Welfare (One Health)"],
  grading:["Grading & Penerimaan","Standardisasi Mutu & Keamanan Pangan"],
  harga:["Transparansi Harga","Tata Kelola Adil & Integritas Niaga Nene Mallomo"],
@@ -14,6 +14,10 @@ const M={
  batch:["Lacak Batch","Ketelusuran dari kandang hingga mitra"]};
 const NAV={peternak:["beranda","produksi","grading","harga","dompet","pakan","limbah","tudang","batch"],admin:Object.keys(M),mitra:["beranda","harga","b2b","tudang","batch"].filter(x=>x!="tudang")};
 const ROLE={peternak:"Peternak / Anggota",admin:"Admin Hub / Koperasi",mitra:"Mitra Institusional"};
+const RD={peternak:"Lihat setoran, saldo, dan pakan",admin:"Grading, alokasi batch, pengelolaan",mitra:"Pesan telur dan lacak pengiriman"};
+const DEMO={peternak:"Haji Baso",admin:"Admin Hub Sidrap",mitra:"SPPG Makassar"};
+const NL={beranda:"Beranda",produksi:"Produksi",grading:"Grading",harga:"Harga",dompet:"Dompet",pakan:"Pakan",limbah:"Pupuk",b2b:"Pesanan B2B",tudang:"Tudang",batch:"Lacak"};
+const IC={beranda:"🏠",produksi:"📈",grading:"🥚",harga:"💰",dompet:"👛",pakan:"🌽",limbah:"♻️",b2b:"🚚",tudang:"🤝",batch:"🔎"};
 
 /* ===== State ===== */
 const S={user:null,otp:null,pend:null,err:"",step:0,page:"beranda",toast:"",modal:null,
@@ -22,20 +26,23 @@ const S={user:null,otp:null,pend:null,err:"",step:0,page:"beranda",toast:"",moda
  grades:[["B-2612-018","Besar",2400,31,"1,3%"],["B-2612-017","Sedang",2200,52,"2,4%"],["B-2612-016","Jumbo",1800,18,"1,0%"]],
  dep:[],
  votes:{a:[34,12],b:[21,25,6]},voted:{},msgs:[["Haji Baso","Kuota Januari 12.000 butir/hari masih aman untuk SPPG Makassar."],["Ibu Hasna","Setuju, tapi mohon jadwal angkut diajukan jam 04.00."]]};
+S.role="peternak";S.hp="0812-3456-7890";
 const base=Date.now();
 S.dep=[["B-2612-018",148,0],["B-2612-017",70,0],["B-2612-014",20,0]].map((d,i)=>({id:d[0],kg:d[1],ago:[2,30,68][i],paid:i==2}));
 
 /* ===== Helper ===== */
 const jam=(ms)=>{if(ms<=0)return"00:00:00";let s=Math.floor(ms/1e3);return[Math.floor(s/3600),Math.floor(s%3600/60),s%60].map(x=>String(x).padStart(2,"0")).join(":")};
-function bars(v,l,u){const mx=Math.max(...v)*1.1;return`<svg viewBox="0 0 320 150" width="100%" role="img" aria-label="Grafik batang ${u}">${v.map((x,i)=>{const hh=x/mx*110;return`<rect x="${i*45+12}" y="${120-hh}" width="30" height="${hh}" rx="4" fill="var(--g)"/><text x="${i*45+27}" y="138" font-size="11" text-anchor="middle" fill="var(--mu)">${l[i]}</text><text x="${i*45+27}" y="${114-hh}" font-size="10" text-anchor="middle" fill="var(--tx)">${nf(x)}</text>`}).join("")}</svg>`}
+function bars(v,l,u){const mx=Math.max(...v)*1.15,av=v.reduce((a,b)=>a+b,0)/v.length,ay=120-av/mx*100;return`<svg viewBox="0 0 320 150" width="100%" role="img" aria-label="Grafik batang ${u}"><line x1="6" x2="314" y1="${ay}" y2="${ay}" stroke="#b45309" stroke-width="1" stroke-dasharray="4 3"/>${v.map((x,i)=>{const hh=x/mx*100,last=i==v.length-1;return`<rect x="${i*45+12}" y="${120-hh}" width="30" height="${hh}" rx="5" fill="${last?"var(--gd)":"#86b795"}"/><text x="${i*45+27}" y="136" font-size="10" text-anchor="middle" fill="var(--mu)">${l[i]}</text><text x="${i*45+27}" y="${114-hh}" font-size="9" text-anchor="middle" fill="var(--tx)">${nf(x)}</text>`}).join("")}</svg>`}
 const bdg=k=>`<span class="chip">♻ ${M[k][k=="beranda"?2:1]}</span>`;
 const kpi=(a,b,c)=>`<div class="card"><div class="mu">${a}</div><div class="big">${b}</div><div class="mu">${c||""}</div></div>`;
 
 /* ===== Halaman ===== */
 const V={
-beranda(){const t=S.prod[6],b=S.dep[0];return`<div class="grid">${kpi("Telur masuk hari ini",nf(t)+" butir","≈ "+nf(t*.062)+" kg")}${kpi("Farmer’s share","83,3%","Rp25.000 dari Rp30.000/kg")}${kpi("Saldo dompet",rp(S.dep.filter(d=>!d.paid).reduce((a,d)=>a+d.kg*25e3,0)),"menunggu pencairan")}${kpi("Susut rata-rata","1,6%","batas maks. 2%")}${kpi("Hemat pakan kolektif","10,4%","target 8–12%")}${kpi("Pupuk organik","112 ton","dari target 150 ton/tahun")}</div>
-<div class="card s"><h3>Pencairan terdekat · ${b.id}</h3><div class="big" data-dl="${base+(72-b.ago)*36e5}"></div><div class="mu">sisa waktu dari batas 3×24 jam · ${rp(b.kg*25e3)}</div></div>
-<div class="card" style="margin-top:12px"><h3>Produksi 7 hari (butir)</h3>${bars(S.prod,S.days,"produksi")}</div>`},
+beranda(){const t=S.prod[6],b=S.dep[0],mi=S.user.role=="mitra",tgl=new Date().toLocaleDateString("id-ID",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+const hero=mi?`<div class="hero"><div class="mu2">${tgl}</div><div class="hb">${nf(t*.9)} butir</div><div>stok tersedia hari ini setelah grading · harga acuan Rp30.000/kg</div></div>`:`<div class="hero"><div class="mu2">${tgl}</div><div class="hb" data-dl="${base+(72-b.ago)*36e5}"></div><div>menuju pencairan ${b.id} · ${rp(b.kg*25e3)} (batas 3×24 jam)</div></div>`;
+const k3=mi?kpi("Pesanan aktif","2","dalam proses"):kpi("Saldo menunggu cair",rp(S.dep.filter(d=>!d.paid).reduce((a,d)=>a+d.kg*25e3,0)),"otomatis ≤ 3×24 jam");
+return hero+`<div class="grid">${kpi("Telur masuk hari ini",nf(t)+" butir","≈ "+nf(t*.062)+" kg")}${kpi("Farmer’s share","83,3%","Rp25.000 dari Rp30.000/kg")}${k3}${kpi("Susut rata-rata","1,6%","batas maks. 2%")}${kpi("Hemat pakan kolektif","10,4%","target 8–12%")}${kpi("Pupuk organik","112 ton","target 150 ton/tahun")}</div>
+<div class="card"><h3>Produksi 7 hari terakhir (butir)</h3><div class="mu">garis putus-putus = rata-rata</div>${bars(S.prod,S.days,"produksi")}</div>`},
 produksi(){return`<div class="card"><h3>Produksi telur harian (butir)</h3>${bars(S.prod,S.days,"produksi")}</div>
 <div class="card" style="margin-top:12px"><h3>Kandang & One Health</h3><div class="tw"><table><tr><th>Kandang</th><th>Populasi</th><th>Telur hari ini</th><th>Bobot</th><th>Pakan</th><th>Kesehatan</th><th>Mortalitas</th></tr>${S.kdg.map(k=>`<tr><td>${k[0]}</td><td>${k[1]}</td><td>${nf(k[2])}</td><td>${nf(k[2]*.062)} kg</td><td>${nf(+k[1].replace(".","")*.115)} kg</td><td><span class="chip ${k[3]=="Sehat"?"":"w"}">${k[3]}</span></td><td>${k[4]}%</td></tr>`).join("")}</table></div></div>
 <div class="card s" style="margin-top:12px"><h3>Catat produksi hari ini</h3><div class="row"><div><label>Kandang</label><select id="pk">${S.kdg.map((k,i)=>`<option value="${i}">${k[0]}</option>`).join("")}</select></div><div><label>Jumlah butir</label><input id="pb" type="number" value="2300"></div><div><button class="btn" onclick="addProd()">Simpan catatan</button></div></div></div>
@@ -63,26 +70,18 @@ function vote(k,i){S.votes[k][i]++;S.voted[k]=1;R()}
 function addMsg(){const v=$("#tm").value.trim();if(v){S.msgs.push([S.user.name,v]);R()}}
 function toast(m){S.toast=m;R();setTimeout(()=>{S.toast="";R()},3000)}
 
-/* ===== Login (bagian ini dilengkapi, karena terpotong di kode asli) ===== */
+/* ===== Login ===== */
 function login(){
- if(S.step==0)return`<div class="login card"><h1>MitraKu</h1><div class="mu">Koperasi Digital MITRANAK</div>
- <label for="ln">Nama</label><input id="ln" placeholder="Nama Anda" autocomplete="name">
- <label for="lrole">Peran</label><select id="lrole">${Object.keys(ROLE).map(k=>`<option value="${k}">${ROLE[k]}</option>`).join("")}</select>
- ${S.err?`<p class="err">${S.err}</p>`:""}
- <div style="margin-top:14px"><button class="btn" onclick="sendOtp()">Kirim kode OTP</button></div></div>`;
- return`<div class="login card"><h1>Verifikasi</h1><div class="mu">Masukkan kode 6 digit untuk ${S.pend.name}.</div>
- <p class="mu">Prototipe: kode Anda <b>${S.otp}</b></p>
- <label for="lo">Kode OTP</label><input id="lo" inputmode="numeric" maxlength="6" autocomplete="one-time-code">
- ${S.err?`<p class="err">${S.err}</p>`:""}
- <div style="margin-top:14px;display:flex;gap:8px"><button class="btn" onclick="verifyOtp()">Masuk</button><button class="btn o" onclick="S.step=0;S.err='';R()">Kembali</button></div></div>`}
-function sendOtp(){const n=$("#ln").value.trim();if(!n){S.err="Nama wajib diisi.";R();return}
- S.pend={name:n,role:$("#lrole").value};S.otp=String(Math.floor(1e5+Math.random()*9e5));S.err="";S.step=1;R()}
-function verifyOtp(){if($("#lo").value.trim()===S.otp){S.user=S.pend;S.step=0;S.err="";S.page="beranda";R()}else{S.err="Kode OTP salah.";R()}}
+ const logo=`<div class="lg">🥚 MitraKu</div><div class="mu" style="margin:6px 0 14px">Koperasi digital MITRANAK · Sidrap–Makassar</div>`,er=S.err?`<p class="err">${S.err}</p>`:"";
+ if(S.step==0)return`<div class="login card">${logo}${Object.keys(ROLE).map(k=>`<div class="rc ${S.role==k?"on":""}" role="button" tabindex="0" onclick="S.role='${k}';R()" onkeydown="if(event.key=='Enter')this.click()"><b>${ROLE[k]}</b><div class="mu">${RD[k]}</div></div>`).join("")}<label for="hp">Nomor HP</label><input id="hp" inputmode="tel" value="${S.hp}" placeholder="0812-3456-7890">${er}<div style="margin-top:14px"><button class="btn" style="width:100%" onclick="sendOtp()">Kirim kode OTP</button></div></div>`;
+ return`<div class="login card">${logo}<label for="lo">Kode OTP (demo: <b>${S.otp}</b>)</label><input id="lo" inputmode="numeric" maxlength="6" autocomplete="one-time-code">${er}<div style="margin-top:14px"><button class="btn" style="width:100%" onclick="verifyOtp()">Masuk</button></div></div>`}
+function sendOtp(){const hp=$("#hp").value.trim();S.hp=hp;if(hp.replace(/\D/g,"").length<9){S.err="Nomor HP belum lengkap.";R();return}S.otp=String(Math.floor(1e5+Math.random()*9e5));S.err="";S.step=1;R()}
+function verifyOtp(){if($("#lo").value.trim()===S.otp){S.user={name:DEMO[S.role],role:S.role};S.step=0;S.err="";S.page="beranda";R()}else{S.err="Kode OTP salah.";R()}}
 
 /* ===== Render utama ===== */
 function R(){const a=$("#root");if(!S.user){a.innerHTML=login();return}
  const ks=NAV[S.user.role],p=ks.includes(S.page)?S.page:"beranda";
- a.innerHTML=`<div class="app"><nav aria-label="Menu utama"><div class="logo">MitraKu</div><div class="sub">${ROLE[S.user.role]}</div>${ks.map(k=>`<a href="#${k}" class="${k==p?"on":""}">${M[k][0]}</a>`).join("")}<a href="#" onclick="S.user=null;S.step=0;R();return false" style="color:var(--rd)">Keluar</a></nav><main><div class="top"><div><h1>${M[p][0]}</h1><div class="mu">Halo, ${S.user.name}</div></div>${bdg(p)}</div>${V[p]()}${S.toast?`<div class="card" style="position:fixed;bottom:20px;right:20px;background:var(--g);color:var(--on)" role="status">${S.toast}</div>`:""}</main></div>${S.modal?`<div class="modal"><div class="card"><h3>${S.modal}</h3><p class="mu">Pratinjau dokumen contoh untuk prototipe. Berkas asli akan tampil di sini setelah diunggah oleh Admin Hub.</p><button class="btn" onclick="S.modal=null;R()">Tutup</button></div></div>`:""}`;
+ a.innerHTML=`<div class="app"><nav aria-label="Menu utama"><div class="logo">🥚 MitraKu</div><div class="sub">${ROLE[S.user.role]}</div>${ks.map(k=>`<a href="#${k}" class="${k==p?"on":""}"><span class="ic">${IC[k]}</span>${NL[k]}</a>`).join("")}<a href="#" onclick="S.user=null;S.step=0;R();return false" style="color:var(--rd)"><span class="ic">⛔</span>Keluar</a></nav><main><div class="top"><div><h1>${M[p][0]}</h1><div class="mu">Halo, ${S.user.name} · ${M[p][1]}</div></div>${bdg(p)}</div>${V[p]()}${S.toast?`<div class="card" style="position:fixed;bottom:20px;right:20px;background:var(--g);color:var(--on)" role="status">${S.toast}</div>`:""}</main></div>${S.modal?`<div class="modal"><div class="card"><h3>${S.modal}</h3><p class="mu">Pratinjau dokumen contoh untuk prototipe. Berkas asli akan tampil di sini setelah diunggah oleh Admin Hub.</p><button class="btn" onclick="S.modal=null;R()">Tutup</button></div></div>`:""}`;
  tick()}
 
 /* ===== Timer hitung mundur pencairan ===== */
