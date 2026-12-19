@@ -1,120 +1,95 @@
-const $=s=>document.querySelector(s),rp=n=>'Rp'+Math.round(n).toLocaleString('id-ID');
-const jt=n=>'Rp'+(n/1e6).toFixed(2).replace('.',',')+' jt';
-const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-// ===== Data contoh (harga grade A sesuai business plan; sisanya contoh, konfirmasi ke client) =====
-const G=[{n:'Grade A',c:'#16a34a',p:25000,w:120},{n:'Grade B',c:'#f59e0b',p:20000,w:60},{n:'Grade C',c:'#0ea5e9',p:17000,w:25},{n:'Afkir',c:'#f43f5e',p:8000,w:8}];
-const kg=()=>G.reduce((s,g)=>s+g.w,0),tot=()=>G.reduce((s,g)=>s+g.w*g.p,0);
-const SL=['06.00–08.00','08.00–10.00','14.00–16.00'];
-const BATCH={'BT-0929-017':{p:'Pak Hasan',d:29,g:'Grade A',kg:120,s:'dikirim'},'BT-0921-009':{p:'Bu Rina',d:21,g:'Grade A',kg:96,s:'selesai'},'BT-0914-004':{p:'Pak Amir',d:14,g:'Grade A',kg:110,s:'selesai'}};
-const ORD=[['BT-0929-017','Telur Grade A · 2 tray','30 Sep','Dikirim','by'],['BT-0921-009','Telur Grade A · 1 tray','22 Sep','Selesai','bg'],['BT-0914-004','Telur Grade A · 3 tray','15 Sep','Selesai','bg']];
-const PROD=[['🥚','Telur segar Grade A','Tray 30 butir','Rp58.000','tg'],['🧂','Telur asin premium','Isi 6 butir','Rp30.000','ty'],['🍳','Telur curah Grade B','Per kg','Rp24.000','ts']];
-// ===== Akun (disimpan di browser; di versi asli lewat database) =====
-const DEMO={'produsen:081234567890':'Pak Hasan','konsumen:081311112222':'Bu Sari'};
-const ACC={...DEMO};
-try{Object.assign(ACC,JSON.parse(localStorage.getItem('mk_acc2')||'{}'))}catch(e){}
-const persist=()=>{try{const o={};for(const k in ACC)if(!(k in DEMO))o[k]=ACC[k];localStorage.setItem('mk_acc2',JSON.stringify(o))}catch(e){}};
-const RL={produsen:'Produsen',konsumen:'Konsumen'};
-let role='produsen',user={name:''},pend=null,tab='home',slot=1,tray=40,lc='BT-0929-017',end=Date.now()+44.3*36e5,tm;
-const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tm);tm=setTimeout(()=>t.classList.remove('on'),2200)};
-const row=(a,b)=>`<div class="row"><span>${a}</span><span>${b}</span></div>`;
+const $=s=>document.querySelector(s),rp=n=>"Rp"+Math.round(n).toLocaleString("id-ID"),nf=n=>Math.round(n).toLocaleString("id-ID");
 
-// ===== Lacak barang (dipakai Produsen & Konsumen) =====
-const salin=t=>{try{navigator.clipboard.writeText(t)}catch(e){}toast('Nomor resi disalin')};
-const traceHtml=code=>{const c=code.trim().toUpperCase(),b=BATCH[c];if(!b)return'<div class="card"><p class="mut" style="margin:0">Nomor resi / kode batch tidak ditemukan.</p></div>';
-const o=esc(role=='produsen'&&c=='BT-0929-017'?user.name:b.p),d=b.d,s=b.s=='selesai',cur=s?3:2;
-const E=[[d,'16:30','Panen tercatat oleh peternak di MitraKu'],[d,'20:15','Pesanan dibuat dan dikonfirmasi'],[d+1,'06:40','Telur dijemput dari Kandang '+o+', Sidrap'],[d+1,'08:10','Grading selesai: '+b.g+' · '+b.kg+' kg'],[d+1,'09:30','Telur dikemas dan diberi label QR batch'],[d+1,'11:05','Paket diserahkan ke armada pengiriman'],[d+1,'14:20','Paket dalam perjalanan ke alamat tujuan']];
-if(s)E.push([d+2,'10:15','Pesanan diterima. Terima kasih! 🎉']);
-return`<div class="stat"><small>${s?'Selesai':'Dalam pengiriman'}</small><b>${s?'Pesanan telah diterima':'Pesanan sedang dalam perjalanan'}</b><small>${s?'Diterima '+(d+2)+' Sep 2026':'Estimasi tiba 1 Okt 2026'}</small></div>
-<div class="card"><div class="steps">${[['📝','Dipesan'],['📦','Dikemas'],['🚚','Dikirim'],['✅','Diterima']].map((x,i)=>`<div class="${i<cur?'on dn':i==cur?'on':''}"><i>${x[0]}</i>${x[1]}</div>`).join('')}</div></div>
-<div class="card"><h3 style="margin:0 0 4px">Info pengiriman</h3>${row('<span class="mut">Kurir</span>','Armada MITRANAK · Box tertutup')}${row('<span class="mut">No. Resi</span>','<b>'+c+'</b> <button class="mini" onclick="salin(\''+c+'\')">Salin</button>')}${row('<span class="mut">Alamat</span>',(role=='konsumen'?esc(user.name)+' · ':'')+'Jl. Contoh No. 12, Makassar')}</div>
-<div class="card"><h3 style="margin:0 0 12px">Status pengiriman</h3><ul class="ship">${E.slice().reverse().map(e=>`<li><div class="tm">${e[0]} Sep<br>${e[1]}</div><div class="dt"></div><div class="tx">${e[2]}</div></li>`).join('')}</ul></div>
-<div class="card"><h3 style="margin:0 0 4px">Asal barang</h3>${row('<span class="mut">Peternak</span>','<b>'+o+'</b>')}${row('<span class="mut">Tanggal panen</span>',d+' Sep 2026')}${row('<span class="mut">Mutu</span>','<span class="b bg">'+b.g+'</span>')}${row('<span class="mut">Bobot batch</span>',b.kg+' kg')}</div>`};
-const trace=()=>{lc=$('#bc').value;$('#tr').innerHTML=traceHtml(lc)};
-const goLacak=c=>{lc=c;show('klacak')};
+/* ===== Data menu & peran ===== */
+const M={
+ beranda:["Beranda","Ringkasan ekosistem MITRANAK","Closed-loop lengkap"],
+ produksi:["Dashboard Produksi","Agregasi Pasokan & Animal Welfare (One Health)"],
+ grading:["Grading & Penerimaan","Standardisasi Mutu & Keamanan Pangan"],
+ harga:["Transparansi Harga","Tata Kelola Adil & Integritas Niaga Nene Mallomo"],
+ dompet:["Dompet Anggota","Stabilitas Arus Kas Peternak"],
+ pakan:["Pakan Kolektif","Efisiensi Hulu & Pengendalian HPP"],
+ limbah:["Limbah & Pupuk Organik","Valorisasi Limbah Ekonomi Sirkular"],
+ b2b:["Portal B2B/B2G","Akses Pasar Institusional Terjamin"],
+ tudang:["Tudang Sipulung Digital","Tata Kelola Koperasi Berbasis Kearifan Lokal"],
+ batch:["Lacak Batch","Ketelusuran dari kandang hingga mitra"]};
+const NAV={peternak:["beranda","produksi","grading","harga","dompet","pakan","limbah","tudang","batch"],admin:Object.keys(M),mitra:["beranda","harga","b2b","tudang","batch"].filter(x=>x!="tudang")};
+const ROLE={peternak:"Peternak / Anggota",admin:"Admin Hub / Koperasi",mitra:"Mitra Institusional"};
 
-// ===== Produsen =====
-const home0=()=>`<div class="hi">Halo, ${esc(user.name)} 👋</div>
-<div class="hero"><small>Pencairan dana kamu</small><div class="big" id="sla">--:--:--</div><div class="bar"><i id="bar"></i></div><small>Batas pembayaran 3×24 jam sejak penimbangan</small></div>
-<div class="stats"><div class="tile tg"><small>Setoran</small><b>${kg()} kg</b></div><div class="tile ty"><small>Nilai</small><b>${jt(tot())}</b></div><div class="tile ts"><small>Harga A/kg</small><b>${rp(G[0].p)}</b></div></div>
-<div class="stats"><div class="tile tg"><small>Koin MitraKu</small><b>${coins}</b></div><div class="tile ty"><small>Belanja</small><b>${beli}x</b></div><div class="tile ts"><small>Scan telur</small><b>${scans}x</b></div></div><h3>Riwayat setoran</h3><div class="card">${row('<b>30 Sep</b> · '+kg()+' kg','<span class="b by">Menunggu transfer</span>')+row('<b>23 Sep</b> · 198 kg','<span class="b bg">Lunas</span>')+row('<b>16 Sep</b> · 205 kg','<span class="b bg">Lunas</span>')}</div>`;
-const panen=()=>`<h2>Lapor panen besok</h2><div class="card"><small class="mut">${new Date(Date.now()+864e5).toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long'})}</small>
-<label>Estimasi panen (tray)</label><div class="step"><button onclick="tr(-5)">−</button><b id="tv">${tray}</b><button onclick="tr(5)">+</button></div><p class="mut c" id="est">≈ ${Math.round(tray*1.8)} kg</p>
-<label>Slot jam penjemputan</label><div class="chips">${SL.map((s,i)=>`<button class="chip${i==slot?' on':''}" onclick="sl(${i})">${s}</button>`).join('')}</div>
-<button class="btn" onclick="kirim()">Kirim laporan</button><div id="ok"></div></div>`;
-const tr=d=>{tray=Math.max(0,tray+d);$('#tv').textContent=tray;$('#est').textContent='≈ '+Math.round(tray*1.8)+' kg'};
-const sl=i=>{slot=i;show('panen')};
-const kirim=()=>{$('#ok').innerHTML=`<div class="okbox">✅ Terkirim. Penjemputan besok ${SL[slot]}, estimasi ${tray} tray.</div>`;toast('Laporan panen terkirim')};
-const grading0=()=>`<h2>Hasil grading & harga</h2><div class="card">${G.map(g=>`<div class="gr"><div class="row" style="padding:0;border:0"><span><i class="dot" style="background:${g.c}"></i><b>${g.n}</b></span><b>${rp(g.w*g.p)}</b></div><div class="mut">${g.w} kg × ${rp(g.p)}</div><div class="sb"><i style="width:${g.w/kg()*100}%;background:${g.c}"></i></div></div>`).join('')}
-<div class="row tot"><span>Total dibayarkan</span><b>${rp(tot())}</b></div></div>
-<div class="note">🔒 Harga dihitung otomatis dari harga dasar kontrak dan tidak bisa diubah manual oleh petugas. Bagi hasil berlaku jika harga pasar di atas Rp28.000/kg.</div>`;
-const qrsvg=()=>{let c='';for(let i=0;i<21;i++)for(let j=0;j<21;j++){const f=(i<7&&j<7)||(i<7&&j>13)||(i>13&&j<7),a=i%14,b=j%14;if(f?(a==0||a==6||b==0||b==6||(a>1&&a<5&&b>1&&b<5)):(i*7+j*13+i*j)%3==0)c+=`<rect x="${j}" y="${i}" width="1" height="1"/>`}return`<svg viewBox="0 0 21 21" width="150" fill="currentColor">${c}</svg>`};
-const qr=()=>`<h2>QR batch</h2><div class="card c"><div class="qrbox">${qrsvg()}</div><br><b>BT-0929-017</b><p class="mut">Pembeli scan kode ini untuk melihat asal telur (pratinjau, QR asli dibuat backend)</p></div>
-<div class="card"><label style="margin-top:0">Cek kode batch</label><input id="bc" value="${lc}"><button class="btn" style="margin-top:12px" onclick="trace()">Lacak</button></div><div id="tr"></div>`;
+/* ===== State ===== */
+const S={user:null,otp:null,pend:null,err:"",step:0,page:"beranda",toast:"",modal:null,
+ prod:[6420,6510,6380,6600,6690,6550,6720],days:["Sen","Sel","Rab","Kam","Jum","Sab","Min"],
+ kdg:[["Kandang Daeng Sijaya","2.400",2310,"Sehat",.4],["Kandang Pammase","1.800",1720,"Pantau",1.1],["Kandang Lappa Ase","3.100",2690,"Sehat",.3]],
+ grades:[["B-2612-018","Besar",2400,31,"1,3%"],["B-2612-017","Sedang",2200,52,"2,4%"],["B-2612-016","Jumbo",1800,18,"1,0%"]],
+ dep:[],
+ votes:{a:[34,12],b:[21,25,6]},voted:{},msgs:[["Haji Baso","Kuota Januari 12.000 butir/hari masih aman untuk SPPG Makassar."],["Ibu Hasna","Setuju, tapi mohon jadwal angkut diajukan jam 04.00."]]};
+const base=Date.now();
+S.dep=[["B-2612-018",148,0],["B-2612-017",70,0],["B-2612-014",20,0]].map((d,i)=>({id:d[0],kg:d[1],ago:[2,30,68][i],paid:i==2}));
 
-// ===== Konsumen =====
-const khome=()=>`<div class="hi">Halo, ${esc(user.name)} 👋</div>
-<div class="hero"><b style="font-size:20px">Lacak asal telurmu</b><p style="margin:6px 0 12px;opacity:.9">Masukkan kode batch di kemasan untuk melihat peternak, tanggal panen, dan mutunya.</p><button class="wb" onclick="show('klacak')">🔎 Lacak barang</button></div>
-<h3>Katalog telur</h3>${PROD.map(p=>`<div class="card prod"><div class="pe t${p[4].slice(1)}">${p[0]}</div><div style="flex:1"><b>${p[1]}</b><div class="mut" style="margin:0">${p[2]} · ${p[3]}</div></div><button class="mini" onclick="toast('${p[1]} masuk keranjang')">Pesan</button></div>`).join('')}`;
-const kpesanan=()=>`<h2>Pesanan saya</h2>${ORD.map(o=>`<div class="card"><div class="row" style="padding:0;border:0"><b>${o[1]}</b><span class="b ${o[4]}">${o[3]}</span></div><div class="mut">${o[2]} · Kode batch ${o[0]}</div><button class="mini" style="margin-top:10px" onclick="goLacak('${o[0]}')">Lacak barang</button></div>`).join('')}`;
-const klacak=()=>`<h2>Lacak barang</h2><div class="card"><label style="margin-top:0">Nomor resi / kode batch (di kemasan atau hasil scan QR)</label><input id="bc" value="${lc}"><button class="btn" style="margin-top:12px" onclick="trace()">Lacak</button></div><div id="tr"></div>`;
+/* ===== Helper ===== */
+const jam=(ms)=>{if(ms<=0)return"00:00:00";let s=Math.floor(ms/1e3);return[Math.floor(s/3600),Math.floor(s%3600/60),s%60].map(x=>String(x).padStart(2,"0")).join(":")};
+function bars(v,l,u){const mx=Math.max(...v)*1.1;return`<svg viewBox="0 0 320 150" width="100%" role="img" aria-label="Grafik batang ${u}">${v.map((x,i)=>{const hh=x/mx*110;return`<rect x="${i*45+12}" y="${120-hh}" width="30" height="${hh}" rx="4" fill="var(--g)"/><text x="${i*45+27}" y="138" font-size="11" text-anchor="middle" fill="var(--mu)">${l[i]}</text><text x="${i*45+27}" y="${114-hh}" font-size="10" text-anchor="middle" fill="var(--tx)">${nf(x)}</text>`}).join("")}</svg>`}
+const bdg=k=>`<span class="chip">♻ ${M[k][k=="beranda"?2:1]}</span>`;
+const kpi=(a,b,c)=>`<div class="card"><div class="mu">${a}</div><div class="big">${b}</div><div class="mu">${c||""}</div></div>`;
 
-// ===== Fitur dari prototipe klien (Masyarakat -> Produsen, Bank Sampah -> Konsumen) =====
-// Data contoh: titik setor, produk, dan permintaan hanya ilustrasi, konfirmasi ke client.
-const EG=[['Telur segar utuh','Grade A',60],['Telur retak halus','Grade B',40],['Telur ukuran kecil','Grade C',25],['Telur rusak','Afkir',10]];
-const TS=[['Titik Setor Koperasi Maritengngae','Kec. Maritengngae, Sidrap','1,8 km'],['Titik Setor Panca Lagosi','Kec. Baranti, Sidrap','3,2 km'],['Titik Setor Watang Pulu','Kec. Watang Pulu, Sidrap','5,1 km']];
-const MK=[{id:1,n:'Pakan ayam petelur 50 kg',p:420000,e:'🌾',v:'Koperasi Pakan Sidrap',sc:92,sp:'Protein 17%',q:'MK-2026-001'},{id:2,n:'Tray telur isi 30 (paket 50)',p:125000,e:'🥚',v:'UMKM Kemasan Lokal',sc:88,sp:'Karton kuat, bisa dipakai ulang',q:'MK-2026-002'},{id:3,n:'Paket vitamin & vaksin',p:85000,e:'💊',v:'Apotek Ternak Sidrap',sc:90,sp:'Untuk 100 ekor, 1 bulan',q:'MK-2026-003'}];
-const PAY=['GoPay','OVO','DANA','Transfer Bank'];
-const RW=[{k:'e',t:'Tukar ke E-Wallet',i:'💸',o:[[500,'Rp 50.000'],[1000,'Rp 100.000'],[2000,'Rp 200.000']]},{k:'v',t:'Voucher Belanja',i:'🎁',o:[[500,'Voucher Rp 25.000'],[1000,'Voucher Rp 50.000'],[2000,'Voucher Rp 100.000']]},{k:'d',t:'Donasi Tanam Pohon',i:'🌳',o:[[300,'5 Pohon'],[600,'10 Pohon'],[1200,'20 Pohon']]}];
-const REQ=[{id:1,u:'Kebutuhan mingguan dapur SPPG',m:'Grade A',kg:500,dl:'5 Okt 2026',loc:'Jl. Contoh No. 12, Makassar',st:'matched',src:'Kandang Pak Hasan · Sidrap',sc:95,km:182,q:'Grade A',est:'1 hari',code:'BT-0929-017'},{id:2,u:'Stok restoran & hotel mitra',m:'Grade A',kg:300,dl:'8 Okt 2026',loc:'Jl. Contoh Raya No. 5, Makassar',st:'matched',src:'Kandang Bu Rina · Sidrap',sc:88,km:185,q:'Grade A',est:'1 hari',code:'BT-0921-009'},{id:3,u:'Pesanan ritel akhir bulan',m:'Grade B',kg:400,dl:'10 Okt 2026',loc:'Jl. Contoh Indah No. 8, Makassar',st:'pending'}];
-let coins=1250,beli=12,scans=0,scr=null,sub='list',pid=null,pay='',rw=null,amt=0,cert=false;
+/* ===== Halaman ===== */
+const V={
+beranda(){const t=S.prod[6],b=S.dep[0];return`<div class="grid">${kpi("Telur masuk hari ini",nf(t)+" butir","≈ "+nf(t*.062)+" kg")}${kpi("Farmer’s share","83,3%","Rp25.000 dari Rp30.000/kg")}${kpi("Saldo dompet",rp(S.dep.filter(d=>!d.paid).reduce((a,d)=>a+d.kg*25e3,0)),"menunggu pencairan")}${kpi("Susut rata-rata","1,6%","batas maks. 2%")}${kpi("Hemat pakan kolektif","10,4%","target 8–12%")}${kpi("Pupuk organik","112 ton","dari target 150 ton/tahun")}</div>
+<div class="card s"><h3>Pencairan terdekat · ${b.id}</h3><div class="big" data-dl="${base+(72-b.ago)*36e5}"></div><div class="mu">sisa waktu dari batas 3×24 jam · ${rp(b.kg*25e3)}</div></div>
+<div class="card" style="margin-top:12px"><h3>Produksi 7 hari (butir)</h3>${bars(S.prod,S.days,"produksi")}</div>`},
+produksi(){return`<div class="card"><h3>Produksi telur harian (butir)</h3>${bars(S.prod,S.days,"produksi")}</div>
+<div class="card" style="margin-top:12px"><h3>Kandang & One Health</h3><div class="tw"><table><tr><th>Kandang</th><th>Populasi</th><th>Telur hari ini</th><th>Bobot</th><th>Pakan</th><th>Kesehatan</th><th>Mortalitas</th></tr>${S.kdg.map(k=>`<tr><td>${k[0]}</td><td>${k[1]}</td><td>${nf(k[2])}</td><td>${nf(k[2]*.062)} kg</td><td>${nf(+k[1].replace(".","")*.115)} kg</td><td><span class="chip ${k[3]=="Sehat"?"":"w"}">${k[3]}</span></td><td>${k[4]}%</td></tr>`).join("")}</table></div></div>
+<div class="card s" style="margin-top:12px"><h3>Catat produksi hari ini</h3><div class="row"><div><label>Kandang</label><select id="pk">${S.kdg.map((k,i)=>`<option value="${i}">${k[0]}</option>`).join("")}</select></div><div><label>Jumlah butir</label><input id="pb" type="number" value="2300"></div><div><button class="btn" onclick="addProd()">Simpan catatan</button></div></div></div>
+<div class="card" style="margin-top:12px"><h3>Proyeksi pasokan besok</h3><div class="big">${nf(S.prod[6]*1.01)} butir</div><div class="mu">berdasarkan tren 7 hari dan status kesehatan kandang</div></div>`},
+grading(){return`<div class="card s"><h3>Catat hasil penerimaan di hub</h3><div class="row"><div><label>Total butir diterima</label><input id="gt" type="number" value="2000"></div><div><label>Retak/pecah</label><input id="gr" type="number" value="22"></div><div><label>Kerabang kotor</label><input id="gk" type="number" value="8"></div><div><label>Tidak segar (afkir)</label><input id="ga" type="number" value="4"></div><div><label>Kelas bobot</label><select id="gc"><option>Jumbo</option><option selected>Besar</option><option>Sedang</option><option>Kecil</option></select></div><div><button class="btn" onclick="addGrade()">Hitung & simpan</button></div></div><div id="gres" class="mu" style="margin-top:8px">Susut = (retak + kotor tak bersih + afkir) ÷ total. Batas SNI 3926:2023 internal: maks. 2%.</div></div>
+<div class="card" style="margin-top:12px"><h3>Log penerimaan (tampil real-time di akun peternak)</h3><div class="tw"><table><tr><th>Batch</th><th>Kelas</th><th>Butir</th><th>Rusak</th><th>Susut</th><th>Status</th></tr>${S.grades.map(g=>`<tr><td>${g[0]}</td><td>${g[1]}</td><td>${nf(g[2])}</td><td>${g[3]}</td><td>${g[4]}</td><td><span class="chip ${parseFloat(g[4])>2?"w":""}">${parseFloat(g[4].replace(",","."))>2?"Melebihi batas":"Lulus"}</span></td></tr>`).join("")}</table></div></div><p class="mu">Kelas bobot pada prototipe ini bersifat ilustrasi dan perlu disesuaikan dengan teks resmi SNI.</p>`},
+harga(){const r=[["Harga beli peternak",25e3],["Transportasi Sidrap–Makassar",2200],["Grading & penyusutan",1e3],["Operasional hub",900],["Cadangan koperasi",900]];return`<div class="grid">${kpi("Harga acuan institusional","Rp30.000/kg","diperbarui hari ini 06.00")}${kpi("Harga beli di peternak","Rp25.000/kg","")}${kpi("Farmer’s share","83,3%","25.000 ÷ 30.000")}</div><div class="card"><h3>Rincian alokasi per kg</h3>${r.map(x=>`<div style="margin:10px 0"><div style="display:flex;justify-content:space-between"><span>${x[0]}</span><b>${rp(x[1])} · ${(x[1]/300).toFixed(1).replace(".",",")}%</b></div><div class="bar"><i style="width:${x[1]/300}%"></i></div></div>`).join("")}<p class="mu">Seluruh potongan ditampilkan terbuka, tanpa potongan sepihak (prinsip Nene Mallomo: jujur dan adil dalam berniaga).</p></div>
+<div class="card s" style="margin-top:12px"><label>Simulasi setoran (kg)</label><input id="hs" type="number" value="100" oninput="$('#hr').textContent=rp(this.value*25e3)"><div class="mu" style="margin-top:6px">Pendapatan Anda: <b id="hr" style="color:var(--g)">${rp(25e5)}</b></div></div>`},
+dompet(){const t=S.dep.filter(d=>!d.paid).reduce((a,d)=>a+d.kg*25e3,0);return`<div class="grid">${kpi("Saldo piutang koperasi",rp(t),"siap dicairkan otomatis")}${kpi("Total dicairkan bulan ini",rp(4.85e6),"")}</div><div class="card"><h3>Riwayat setoran telur</h3><div class="tw"><table><tr><th>Batch</th><th>Berat</th><th>Nilai</th><th>Verifikasi</th><th>Pencairan (maks. 3×24 jam)</th></tr>${S.dep.map(d=>`<tr><td>${d.id}</td><td>${d.kg} kg</td><td>${rp(d.kg*25e3)}</td><td><span class="chip">Terverifikasi</span></td><td>${d.paid?'<span class="ok">Sudah cair</span>':`<b data-dl="${base+(72-d.ago)*36e5}"></b>`}</td></tr>`).join("")}</table></div></div>`},
+pakan(){return`<div class="card s"><h3>Kalkulator pesanan kolektif</h3><div class="row"><div><label>Jagung pipilan (kg)</label><input id="pj" type="number" value="4000" oninput="calcP()"></div><div><label>Konsentrat (kg)</label><input id="pc" type="number" value="1500" oninput="calcP()"></div></div><div id="pr" style="margin-top:12px"></div></div><div class="card" style="margin-top:12px"><h3>Harga per kg</h3><div class="tw"><table><tr><th>Bahan</th><th>Eceran</th><th>Grosir kolektif</th></tr><tr><td>Jagung pipilan</td><td>Rp6.200</td><td>Rp5.600</td></tr><tr><td>Konsentrat</td><td>Rp11.500</td><td>Rp10.200</td></tr></table></div><p class="mu">Pemesanan ditutup tiap Kamis 17.00 dan dikirim Sabtu.</p></div>`},
+limbah(){return`<div class="grid">${kpi("Kohe terkumpul bulan ini","9,4 ton","dari 3 kandang")}${kpi("Pupuk organik terjual","112 ton","target 150 ton/tahun")}</div><div class="card"><h3>Jadwal penjemputan kohe</h3><div class="tw"><table><tr><th>Kandang</th><th>Jadwal</th><th>Perkiraan volume</th><th>Status</th></tr><tr><td>Daeng Sijaya</td><td>Sel, 22 Des</td><td>1,2 ton</td><td><span class="chip">Terjadwal</span></td></tr><tr><td>Pammase</td><td>Rab, 23 Des</td><td>0,9 ton</td><td><span class="chip">Terjadwal</span></td></tr><tr><td>Lappa Ase</td><td>Kam, 24 Des</td><td>1,5 ton</td><td><span class="chip w">Menunggu</span></td></tr></table></div></div>
+<div class="card s" style="margin-top:12px"><h3>Simulasi nilai tambah 150 ton/tahun</h3><div class="row"><div><label>Harga jual (Rp/ton)</label><input id="lh" type="number" value="1200000" oninput="calcL()"></div><div><label>Porsi peternak (%)</label><input id="lp" type="number" value="60" oninput="calcL()"></div></div><div id="lr" style="margin-top:10px"></div></div>`},
+b2b(){const st=[["SPPG MBG Makassar",5200,"Berjalan"],["Horeka Losari",1800,"Dijadwalkan"]];return`<div class="grid">${kpi("Stok harian tersedia",nf(S.prod[6]*.9)+" butir","setelah grading")}${kpi("Rute","Sidrap → Makassar","±180 km")}</div><div class="card s"><h3>Pesan telur</h3><div class="row"><div><label>Mitra</label><select><option>SPPG program MBG</option><option>Horeka</option><option>Ritel modern</option></select></div><div><label>Jumlah (butir)</label><input id="bq" type="number" value="3000"></div><div><button class="btn" onclick="toast('Pesanan dikirim. Batch dialokasikan oleh Admin Hub.')">Kirim pesanan</button></div></div></div>
+<div class="card" style="margin-top:12px"><h3>Pengiriman aktif</h3>${st.map((s,i)=>`<div style="margin:10px 0"><div style="display:flex;justify-content:space-between"><span>${s[0]} · ${nf(s[1])} butir</span><span class="chip">${s[2]}</span></div><div class="bar"><i style="width:${i?5:62}%"></i></div><div class="mu">${i?"Menunggu muat di hub Sidrap":"112 km dari 180 km · tiba ±11.30 WITA"}</div></div>`).join("")}</div>
+<div class="card" style="margin-top:12px"><h3>Dokumen legalitas</h3>${["NIB (Nomor Induk Berusaha)","NPWP Koperasi","Sertifikat NKV (Permentan No. 11 Tahun 2020)"].map(d=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--ln)"><span>${d}</span><button class="btn o" onclick="S.modal='${d}';R()">Pratinjau</button></div>`).join("")}</div>`},
+tudang(){const P=[["a","Kuota pasokan SPPG Januari naik menjadi 12.000 butir/hari?",["Setuju","Tidak setuju"]],["b","Penilaian layanan koperasi bulan ini",["Baik","Cukup","Perlu perbaikan"]]];return P.map(p=>{const v=S.votes[p[0]],t=v.reduce((a,b)=>a+b,0);return`<div class="card" style="margin-bottom:12px"><h3>${p[1]}</h3>${p[2].map((o,i)=>`<div style="margin:8px 0"><div style="display:flex;justify-content:space-between"><span>${o}</span><span class="mu">${v[i]} suara · ${Math.round(v[i]/t*100)}%</span></div><div class="bar"><i style="width:${v[i]/t*100}%"></i></div></div>`).join("")}${S.voted[p[0]]?'<span class="ok">Suara Anda tercatat</span>':p[2].map((o,i)=>`<button class="btn o" style="margin:4px 6px 0 0" onclick="vote('${p[0]}',${i})">Pilih ${o}</button>`).join("")}</div>`}).join("")+`<div class="card s"><h3>Rebba Sipatokkong · komitmen solidaritas</h3><div class="big">87%</div><div class="bar"><i style="width:87%"></i></div><div class="mu">anggota memenuhi kuota setor 30 hari terakhir</div></div><div class="card" style="margin-top:12px"><h3>Ruang musyawarah</h3>${S.msgs.map(m=>`<p><b>${m[0]}:</b> ${m[1]}</p>`).join("")}<div class="row"><input id="tm" placeholder="Tulis pendapat Anda"><button class="btn" onclick="addMsg()">Kirim</button></div></div>`},
+batch(){const id=S.q||"B-2612-018";return`<div class="card s"><div class="row"><div><label>Nomor batch</label><input id="bi" value="${id}"></div><div><button class="btn" onclick="S.q=$('#bi').value;R()">Lacak</button></div></div></div><div class="card" style="margin-top:12px"><h3>Jejak ${id}</h3><div class="tl"><div class="d"><b>Kandang Daeng Sijaya, Sidrap</b><div class="mu">Dipanen 21 Des, 04.30 · 2.400 butir · ayam sehat</div></div><div class="d"><b>Penerimaan hub Sidrap</b><div class="mu">Grading Besar · susut 1,3% · lulus</div></div><div class="d"><b>Angkutan Sidrap → Makassar</b><div class="mu">Berangkat 05.40 · 112 km dari 180 km</div></div><div><b>Diterima SPPG Makassar</b><div class="mu">Perkiraan tiba 11.30 WITA</div></div></div></div>`}};
 
-// --- Produsen: scan telur, titik setor, belanja, dompet ---
-const scanCard=()=>`<div class="card c"><h3>AI Scanner telur</h3><div style="font-size:52px">📷</div><p class="mut">Arahkan kamera ke telur untuk cek mutu sebelum disetor</p>${scr?`<div class="okbox">${scr[0]} · ${scr[1]}<br>+${scr[2]} koin</div><button class="btn" onclick="setor()">Setor ke titik setor</button>`:`<button class="btn" onclick="ambil()">📸 Ambil foto telur</button>`}</div>`;
-const ambil=()=>{scr=EG[Math.random()*EG.length|0];show('grading')};
-const setor=()=>{coins+=scr[2];scans++;toast('+'+scr[2]+' koin masuk dompet');scr=null;show('grading')};
-const grading=()=>scanCard()+grading0();
-const titik=()=>`<h3>Titik setor terdekat</h3>${TS.map(t=>`<div class="card"><div class="row" style="padding:0;border:0"><b>${t[0]}</b><span class="b bg">${t[2]}</span></div><div class="mut">${t[1]}</div><a class="mini" style="display:inline-block;margin-top:10px;text-decoration:none" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(t[0]+' '+t[1])}" target="_blank" rel="noopener">Navigasi</a></div>`).join('')}`;
-const home=()=>home0()+titik();
+/* ===== Kalkulator & aksi ===== */
+function calcP(){const j=+$("#pj").value,c=+$("#pc").value,e=j*6200+c*11500,g=j*5600+c*10200;$("#pr").innerHTML=`<div>Harga eceran: ${rp(e)}</div><div>Harga kolektif: <b>${rp(g)}</b></div><div class="big">Hemat ${rp(e-g)} (${((e-g)/e*100).toFixed(1).replace(".",",")}%)</div>`}
+function calcL(){const r=150*$("#lh").value,p=+$("#lp").value,a=r*p/100;$("#lr").innerHTML=`<div>Total nilai: <b>${rp(r)}</b></div><div>Untuk peternak (${p}%): <b>${rp(a)}</b></div><div>Untuk koperasi (${100-p}%): ${rp(r-a)}</div>`}
+function addProd(){const i=+$("#pk").value,b=+$("#pb").value;S.kdg[i][2]=b;S.prod[6]=S.kdg.reduce((a,k)=>a+k[2],0);toast("Catatan produksi tersimpan.")}
+function addGrade(){const t=+$("#gt").value,x=+$("#gr").value+ +$("#gk").value+ +$("#ga").value,p=x/t*100;S.grades.unshift(["B-2612-0"+(19+S.grades.length-3),$("#gc").value,t,x,p.toFixed(1).replace(".",",")+"%"]);toast(p>2?"Susut "+p.toFixed(1)+"% melebihi batas 2%.":"Susut "+p.toFixed(1)+"%, lulus.")}
+function vote(k,i){S.votes[k][i]++;S.voted[k]=1;R()}
+function addMsg(){const v=$("#tm").value.trim();if(v){S.msgs.push([S.user.name,v]);R()}}
+function toast(m){S.toast=m;R();setTimeout(()=>{S.toast="";R()},3000)}
 
-const certHtml=p=>`<div class="qrbox" style="margin:12px auto;display:block;width:fit-content">${qrsvg()}</div><p class="c mut" style="margin-bottom:8px">Scan QR untuk verifikasi keaslian</p>${row('<span class="mut">ID sertifikat</span>','<b>'+p.q+'</b>')}${row('<span class="mut">Pemasok</span>',p.v)}${row('<span class="mut">Spesifikasi</span>',p.sp)}<ul class="tl">${[['Produksi','Diproduksi oleh '+p.v],['Uji mutu','Skor mutu '+p.sc+'/100'],['Pengemasan','Dikemas dan diberi label QR'],['Distribusi','Dikirim ke titik setor mitra']].map(s=>`<li><b>${s[0]}</b><div class="mut" style="margin:0">${s[1]}</div></li>`).join('')}</ul>`;
-const shop=()=>{const p=MK.find(x=>x.id==pid);
-if(sub=='list')return`<h2>Belanja kebutuhan peternak</h2>${MK.map(p=>`<div class="card prod"><div class="pe ty">${p.e}</div><div style="flex:1"><b>${p.n}</b><div class="mut" style="margin:0">${rp(p.p)} · ⭐ ${p.sc}</div></div><button class="mini" onclick="detail(${p.id})">Lihat</button></div>`).join('')}`;
-if(sub=='detail')return`<button class="mini" onclick="sub='list';show('shop')">← Kembali</button><h2>${p.n}</h2><div class="card c"><div style="font-size:80px">${p.e}</div><div class="big" style="font-size:28px">${rp(p.p)}</div><span class="b bg">⭐ Skor mutu ${p.sc}/100</span></div><div class="card"><h3 style="margin:0 0 4px">Verifikasi mutu</h3>${row('<span class="mut">Pemasok</span>',p.v)}${row('<span class="mut">Spesifikasi</span>',p.sp)}</div><div class="card"><div class="row" style="padding:0;border:0"><h3 style="margin:0">Sertifikat digital & QR</h3><button class="mini" onclick="cert=!cert;show('shop')">${cert?'Tutup':'Lihat'}</button></div>${cert?certHtml(p):'<p class="mut">Jejak lengkap dari pemasok hingga sampai ke kandangmu.</p>'}</div><button class="btn" onclick="sub='pay';pay='';show('shop')">Beli sekarang</button>`;
-if(sub=='pay')return`<button class="mini" onclick="sub='detail';show('shop')">← Kembali</button><h2>Pembayaran</h2><div class="card">${row(p.n,rp(p.p))}${row('<span class="mut">Ongkos kirim</span>','Rp10.000')}<div class="row tot"><span>Total</span><b>${rp(p.p+1e4)}</b></div></div><div class="card"><h3>Metode pembayaran</h3><div class="chips">${PAY.map(m=>`<button class="chip${pay==m?' on':''}" onclick="pay='${m}';show('shop')">${m}</button>`).join('')}</div></div><button class="btn" onclick="bayar()">Bayar sekarang</button>`;
-return`<div class="card c"><div style="font-size:64px">✅</div><h2 style="margin-top:4px">Pembayaran berhasil!</h2><div class="okbox">+${Math.floor(p.p/1000)} koin MitraKu</div><p class="mut">Mendukung pemasok lokal Sidrap</p><button class="btn" onclick="sub='list';pid=null;show('home')">Kembali ke Beranda</button></div>`};
-const detail=id=>{pid=id;sub='detail';cert=false;show('shop')};
-const bayar=()=>{if(!pay)return toast('Pilih metode pembayaran dulu');const p=MK.find(x=>x.id==pid);coins+=Math.floor(p.p/1000);beli++;sub='ok';show('shop')};
-const wal=()=>{const r=RW.find(x=>x.k==rw);return`<h2>Dompet & hadiah</h2><div class="hero"><small>Total koin MitraKu</small><div class="big">${coins}</div><small>≈ ${rp(coins*100)}</small></div><h3>Tukar poin kamu</h3>${RW.map(x=>`<div class="card prod"><div class="pe ty">${x.i}</div><b style="flex:1">${x.t}</b><button class="mini" onclick="rw='${x.k}';amt=0;show('wal')">Pilih</button></div>`).join('')}${r?`<div class="card"><h3>${r.t}</h3><div class="chips">${r.o.map(o=>`<button class="chip${amt==o[0]?' on':''}" ${coins<o[0]?'disabled style="opacity:.4"':''} onclick="amt=${o[0]};show('wal')">${o[1]} · ${o[0]} koin</button>`).join('')}</div><button class="btn" onclick="tukar()">Tukar sekarang</button></div>`:''}`};
-const tukar=()=>{if(!amt||coins<amt)return toast('Pilih nominal yang koinnya cukup');coins-=amt;toast('Penukaran berhasil. Sisa '+coins+' koin');rw=null;amt=0;show('wal')};
+/* ===== Login (bagian ini dilengkapi, karena terpotong di kode asli) ===== */
+function login(){
+ if(S.step==0)return`<div class="login card"><h1>MitraKu</h1><div class="mu">Koperasi Digital MITRANAK</div>
+ <label for="ln">Nama</label><input id="ln" placeholder="Nama Anda" autocomplete="name">
+ <label for="lrole">Peran</label><select id="lrole">${Object.keys(ROLE).map(k=>`<option value="${k}">${ROLE[k]}</option>`).join("")}</select>
+ ${S.err?`<p class="err">${S.err}</p>`:""}
+ <div style="margin-top:14px"><button class="btn" onclick="sendOtp()">Kirim kode OTP</button></div></div>`;
+ return`<div class="login card"><h1>Verifikasi</h1><div class="mu">Masukkan kode 6 digit untuk ${S.pend.name}.</div>
+ <p class="mu">Prototipe: kode Anda <b>${S.otp}</b></p>
+ <label for="lo">Kode OTP</label><input id="lo" inputmode="numeric" maxlength="6" autocomplete="one-time-code">
+ ${S.err?`<p class="err">${S.err}</p>`:""}
+ <div style="margin-top:14px;display:flex;gap:8px"><button class="btn" onclick="verifyOtp()">Masuk</button><button class="btn o" onclick="S.step=0;S.err='';R()">Kembali</button></div></div>`}
+function sendOtp(){const n=$("#ln").value.trim();if(!n){S.err="Nama wajib diisi.";R();return}
+ S.pend={name:n,role:$("#lrole").value};S.otp=String(Math.floor(1e5+Math.random()*9e5));S.err="";S.step=1;R()}
+function verifyOtp(){if($("#lo").value.trim()===S.otp){S.user=S.pend;S.step=0;S.err="";S.page="beranda";R()}else{S.err="Kode OTP salah.";R()}}
 
-// --- Konsumen: AI Match dan logistik pengantaran ---
-const kmatch=()=>`<h2>Smart AI Matchmaking</h2><div class="note" style="background:var(--g);color:var(--gI);margin-bottom:12px">Permintaan telurmu dicocokkan dengan kandang terbaik berdasarkan jarak, ketersediaan stok, dan mutu.</div>${REQ.map(r=>`<div class="card"><div class="row" style="padding:0;border:0"><b>${r.u}</b><span class="b ${r.st=='matched'?'bg':'by'}">${r.st=='matched'?'Matched':'Pending'}</span></div><div class="mut">Butuh ${r.kg} kg ${r.m} · 📍 ${r.loc}<br>⏰ Dibutuhkan sebelum ${r.dl}</div>${r.st=='matched'?`<p style="margin:12px 0 8px"><b>⚡ Match ${r.sc}%</b> · ${r.src}</p><div class="stats" style="margin:0"><div class="tile ts"><small>Jarak</small><b>${r.km} km</b></div><div class="tile tg"><small>Mutu</small><b>${r.q}</b></div><div class="tile ty"><small>Estimasi</small><b>${r.est}</b></div></div>${r.sent?'<div class="okbox">✓ Pengiriman disetujui</div>':`<button class="btn" onclick="setuju(${r.id})">✓ Setujui pengiriman</button>`}`:`<button class="btn" onclick="cari(${r.id})">${r.busy?'Mencari kandang terbaik…':'⚡ Cari kandang terbaik'}</button>`}</div>`).join('')}`;
-const cari=id=>{const r=REQ.find(x=>x.id==id);if(r.busy)return;r.busy=true;show('kmatch');setTimeout(()=>{Object.assign(r,{busy:false,st:'matched',src:'Kandang Pak Amir · Sidrap',sc:91,km:180,q:'Grade B',est:'1 hari',code:'BT-0914-004'});if(tab=='kmatch')show('kmatch')},2500)};
-const setuju=id=>{REQ.find(x=>x.id==id).sent=true;toast('Pengiriman disetujui. Peternak mendapat notifikasi.');show('kmatch')};
-const klog=()=>{const L=REQ.filter(r=>r.st=='matched');return`<h2>Logistik pengantaran</h2>${L.map(r=>`<div class="card"><div class="row" style="padding:0;border:0"><b>${r.u}</b><span class="b ${r.sent?'by':'bg'}">${r.sent?'Dalam perjalanan':'Siap diantar'}</span></div><div class="mut">📍 ${r.loc}<br>${r.kg} kg ${r.m}</div>${r.sent?`<button class="mini" style="margin-top:10px" onclick="goLacak('${r.code}')">Lacak pengiriman</button>`:'<p class="mut">Setujui dulu di tab AI Match.</p>'}</div>`).join('')}<h3>Rute pengantaran</h3><div class="card"><ul class="tl"><li><b>Gudang mitra (titik awal)</b><div class="mut" style="margin:0">Makassar</div></li>${L.map(r=>`<li><b>${r.u}</b><div class="mut" style="margin:0">${r.loc} · ${r.kg} kg ${r.m}</div></li>`).join('')}</ul>${row('<b>Total jarak</b>','8,7 km')}${row('<b>Estimasi waktu</b>','± 45 menit')}<button class="btn" onclick="toast('Membuka navigasi rute')">📍 Mulai navigasi</button></div>`};
+/* ===== Render utama ===== */
+function R(){const a=$("#root");if(!S.user){a.innerHTML=login();return}
+ const ks=NAV[S.user.role],p=ks.includes(S.page)?S.page:"beranda";
+ a.innerHTML=`<div class="app"><nav aria-label="Menu utama"><div class="logo">MitraKu</div><div class="sub">${ROLE[S.user.role]}</div>${ks.map(k=>`<a href="#${k}" class="${k==p?"on":""}">${M[k][0]}</a>`).join("")}<a href="#" onclick="S.user=null;S.step=0;R();return false" style="color:var(--rd)">Keluar</a></nav><main><div class="top"><div><h1>${M[p][0]}</h1><div class="mu">Halo, ${S.user.name}</div></div>${bdg(p)}</div>${V[p]()}${S.toast?`<div class="card" style="position:fixed;bottom:20px;right:20px;background:var(--g);color:var(--on)" role="status">${S.toast}</div>`:""}</main></div>${S.modal?`<div class="modal"><div class="card"><h3>${S.modal}</h3><p class="mu">Pratinjau dokumen contoh untuk prototipe. Berkas asli akan tampil di sini setelah diunggah oleh Admin Hub.</p><button class="btn" onclick="S.modal=null;R()">Tutup</button></div></div>`:""}`;
+ tick()}
 
-// ===== Shell aplikasi =====
-const TAB={produsen:[['home','🏠','Beranda',home],['panen','🥚','Panen',panen],['grading','⚖️','Grading',grading],['shop','🛍️','Belanja',shop],['wal','👛','Dompet',wal],['qr','🏷️','QR',qr]],konsumen:[['khome','🏠','Beranda',khome],['kpesanan','📦','Pesanan',kpesanan],['kmatch','🤖','AI Match',kmatch],['klog','🚚','Logistik',klog],['klacak','🔎','Lacak',klacak]]};
-const show=t=>{tab=t;const L=TAB[role];$('#main').innerHTML=L.find(x=>x[0]==t)[3]();document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t==t));if(t=='qr'||t=='klacak')$('#tr').innerHTML=traceHtml(lc);scrollTo(0,0);tick()};
-const nav=t=>{if(t=='shop')sub='list';show(t)};
-const tick=()=>{const e=$('#sla');if(!e)return;const ms=Math.max(0,end-Date.now()),s=ms/1e3|0;e.textContent=[s/3600|0,(s/60|0)%60,s%60].map(x=>String(x).padStart(2,'0')).join(':');$('#bar').style.width=(100-ms/2592e5*100)+'%'};
+/* ===== Timer hitung mundur pencairan ===== */
+function tick(){document.querySelectorAll("[data-dl]").forEach(e=>{e.textContent=jam(+e.dataset.dl-Date.now())})}
 setInterval(tick,1000);
-const app=()=>{$('#app').innerHTML=`<header class="top"><div class="in"><span class="brand">🥚 MitraKu <span class="rb">${RL[role]}</span></span><span style="display:flex;align-items:center;gap:8px"><span class="av">${esc(user.name[0].toUpperCase())}</span><button onclick="start()" style="border:1px solid var(--line);background:var(--card);border-radius:10px;padding:6px 12px">Keluar</button></span></div></header><main class="wrap" id="main"></main><nav><div class="in">${TAB[role].map(x=>`<button data-t="${x[0]}" onclick="nav('${x[0]}')"><span>${x[1]}</span>${x[2]}</button>`).join('')}</div></nav>`;sub='list';show(TAB[role][0][0])};
 
-// ===== Pilih peran, masuk, daftar =====
-const norm=p=>p.replace(/\D/g,'');
-const ig=(inner,foot)=>`<div class="ig"><div class="igc"><div class="logo"><span>🥚</span> <b>MitraKu</b></div>${inner}</div>${foot?`<div class="igc igf">${foot}</div>`:''}</div>`;
-const start=()=>{$('#app').innerHTML=ig(`<p class="tag">Kamu masuk sebagai apa?</p>
-<button class="pick" onclick="pilih('produsen')"><i class="tg">🥚</i><div><b>Produsen</b><span>Peternak mitra: lapor panen, cek harga & pembayaran</span></div></button>
-<button class="pick" onclick="pilih('konsumen')"><i class="ts">🛒</i><div><b>Konsumen</b><span>Pembeli: pesan telur & lacak asal barang</span></div></button>`,'')};
-const pilih=r=>{role=r;login()};
-const login=()=>{const d=role=='produsen'?'0812 3456 7890':'0813 1111 2222';$('#app').innerHTML=ig(`<div class="c"><span class="rb">${RL[role]}</span></div><p class="tag" style="margin-top:10px">Masuk tanpa password. Kode OTP dikirim ke nomor HP kamu.</p><input id="hp" inputmode="tel" placeholder="Nomor HP"><button class="btn" onclick="kirimOtp('masuk')">Masuk</button><div class="or">ATAU</div><p class="c" style="margin:0"><a onclick="$('#hp').value='${d}'">Isi nomor akun demo</a></p>`,`Belum punya akun? <a onclick="daftar()">Daftar</a><br><a onclick="start()" style="font-weight:600;font-size:13px">← Ganti peran</a>`)};
-const daftar=()=>{$('#app').innerHTML=ig(`<div class="c"><span class="rb">${RL[role]}</span></div><p class="tag" style="margin-top:10px">Daftar sebagai ${role=='produsen'?'mitra peternak':'konsumen'}.</p><input id="nm" placeholder="Nama lengkap"><input id="hp" inputmode="tel" placeholder="Nomor HP"><button class="btn" onclick="kirimOtp('daftar')">Daftar</button>`,`Sudah punya akun? <a onclick="login()">Masuk</a>`)};
-const kirimOtp=m=>{const raw=$('#hp').value,p=norm(raw),k=role+':'+p,n=m=='daftar'?$('#nm').value.trim():ACC[k];
-if(m=='daftar'&&!n)return toast('Isi nama lengkap dulu');
-if(p.length<9)return toast('Nomor HP tidak valid');
-if(m=='masuk'&&!n)return toast('Nomor belum terdaftar. Silakan daftar dulu.');
-if(m=='daftar'&&ACC[k])return toast('Nomor sudah terdaftar. Silakan masuk.');
-pend={m,k,n};$('#app').innerHTML=ig(`<p class="tag">Kode OTP dikirim ke ${esc(raw)}</p><input id="ot" inputmode="numeric" maxlength="6" placeholder="Kode OTP (demo: 6 angka apa saja)"><button class="btn" onclick="verify()">Verifikasi</button>`,`<a onclick="${m=='daftar'?'daftar':'login'}()">← Kembali</a>`)};
-const verify=()=>{if($('#ot').value.length!=6)return toast('Masukkan 6 angka OTP');if(pend.m=='daftar'){ACC[pend.k]=pend.n;persist()}user.name=pend.n;app()};
-start();
+/* ===== Routing menu lewat hash ===== */
+window.addEventListener("hashchange",()=>{S.page=location.hash.slice(1)||"beranda";R()});
+S.page=location.hash.slice(1)||"beranda";
+R();
